@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS chunks (
 );
 
 -- 4. 加速混合检索的索引（向量余弦相似度索引 + 全文关键词 GIN 索引）
+CREATE UNIQUE INDEX IF NOT EXISTS uq_chunks_document_chunk
+    ON chunks(document_id, chunk_index);
 CREATE INDEX IF NOT EXISTS idx_chunks_document_id ON chunks(document_id);
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw
     ON chunks USING hnsw (embedding vector_cosine_ops);
