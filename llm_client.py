@@ -6,6 +6,7 @@ from rate_limiter import rpm_limiter
 import random
 import time
 from typing import Callable, TypeVar
+from config import EMBEDDING_MODEL, EMBEDDING_DIM
 
 load_dotenv()
 
@@ -98,7 +99,7 @@ def call_with_retry(
 def embed_text(
     text: str,
     *,
-    output_dimensionality: int = 768,
+    output_dimensionality: int = EMBEDDING_DIM,
     acquire_rate_limit: bool = True,
     limiter_timeout: float = 30.0,
 ) -> list[float]:
@@ -106,7 +107,7 @@ def embed_text(
         if acquire_rate_limit:
             embed_limiter.acquire(timeout=limiter_timeout)
         resp = client.models.embed_content(
-            model="models/gemini-embedding-001",
+            model=EMBEDDING_MODEL,
             contents=text,
             config={"output_dimensionality": output_dimensionality},
         )

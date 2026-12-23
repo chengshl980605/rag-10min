@@ -3,16 +3,20 @@ from dotenv import load_dotenv
 import psycopg
 from google import genai
 from google.genai import types
+from config import EMBEDDING_MODEL, EMBEDDING_DIM
 
 load_dotenv()
 db_url = os.environ["DATABASE_URL"]
 client = genai.Client()
 
 
-def embed_query(text: str, dim: int = 768) -> list[float]:
+def embed_query(
+    text: str,
+    dim: int = EMBEDDING_DIM
+) -> list[float]:
     """把用户查询转成 768 维向量，维度必须与 chunks.embedding 一致。"""
     res = client.models.embed_content(
-        model="gemini-embedding-001",
+        model=EMBEDDING_MODEL,
         contents=text,
         config=types.EmbedContentConfig(output_dimensionality=dim),
     )
@@ -21,7 +25,7 @@ def embed_query(text: str, dim: int = 768) -> list[float]:
 
 def vector_search(query: str, top_k: int = 3):
     """用 pgvector 余弦距离 (<=>) 找语义最接近的切片；距离越小越相似。"""
-    q_vec = embed_query(query, dim=768)
+    q_vec = embed_query(query)
     sql = """
         SELECT
             id,

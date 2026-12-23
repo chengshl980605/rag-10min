@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 import psycopg
 from google import genai
 from google.genai import types
+from config import EMBEDDING_MODEL, EMBEDDING_DIM
 
 load_dotenv()
 db_url = os.environ["DATABASE_URL"]
@@ -22,10 +23,13 @@ def chunk_text(text: str, chunk_size: int = 120, overlap: int = 20) -> list[str]
     return chunks
 
 
-def embed_texts(texts: list[str], dim: int = 768) -> list[list[float]]:
+def embed_texts(
+    texts: list[str],
+    dim: int = EMBEDDING_DIM
+) -> list[list[float]]:
     """批量调用 Gemini Embedding，固定输出 dim 维向量以匹配 vector(768)。"""
     res = client.models.embed_content(
-        model="gemini-embedding-001",
+        model=EMBEDDING_MODEL,
         contents=texts,
         config=types.EmbedContentConfig(output_dimensionality=dim),
     )
@@ -34,7 +38,7 @@ def embed_texts(texts: list[str], dim: int = 768) -> list[list[float]]:
 
 def ingest_document(title: str, source: str, content: str) -> int:
     chunks = chunk_text(content, chunk_size=120, overlap=20)
-    vectors = embed_texts(chunks, dim=768)
+    vectors = embed_texts(chunks)
 
     with psycopg.connect(db_url) as conn:
         with conn.cursor() as cur:

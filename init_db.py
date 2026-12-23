@@ -1,11 +1,12 @@
 import os
 from dotenv import load_dotenv
 import psycopg
+from config import EMBEDDING_DIM
 
 load_dotenv()
 db_url = os.environ["DATABASE_URL"]
 
-DDL_SQL = """
+DDL_SQL = f"""
 -- 1. 启用 pgvector 插件，让 Postgres 支持 vector 类型和余弦距离计算
 CREATE EXTENSION IF NOT EXISTS vector;
 
@@ -24,7 +25,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     document_id BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     chunk_index INT NOT NULL,
     content TEXT NOT NULL,
-    embedding vector(768),
+    embedding vector({EMBEDDING_DIM}),
     fts tsvector GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
