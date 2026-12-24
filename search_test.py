@@ -1,13 +1,11 @@
 import os
 from dotenv import load_dotenv
 import psycopg
-from google import genai
-from google.genai import types
 from config import EMBEDDING_MODEL, EMBEDDING_DIM
+from llm_client import embed_text
 
 load_dotenv()
 db_url = os.environ["DATABASE_URL"]
-client = genai.Client()
 
 
 def embed_query(
@@ -15,12 +13,10 @@ def embed_query(
     dim: int = EMBEDDING_DIM
 ) -> list[float]:
     """把用户查询转成 768 维向量，维度必须与 chunks.embedding 一致。"""
-    res = client.models.embed_content(
-        model=EMBEDDING_MODEL,
-        contents=text,
-        config=types.EmbedContentConfig(output_dimensionality=dim),
+    return embed_text(
+        text,
+        output_dimensionality=dim
     )
-    return res.embeddings[0].values
 
 
 def vector_search(query: str, top_k: int = 3):
