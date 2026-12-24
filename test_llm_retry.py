@@ -82,6 +82,18 @@ class CallWithRetryTests(unittest.TestCase):
         self.assertEqual(attempts, 1 + max_retries)
         self.assertEqual(len(sleeps), max_retries)
 
+class GetClientTests(unittest.TestCase):
+
+    def test_reuses_client(self):
+        with patch.object(llm_client, "_client", None):
+            with patch.object(
+                llm_client.genai, "Client"
+            ) as mock_client:
+                first = llm_client.get_client()
+                second = llm_client.get_client()
+
+                self.assertIs(first, second)
+                mock_client.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

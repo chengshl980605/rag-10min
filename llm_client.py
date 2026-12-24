@@ -7,10 +7,22 @@ import random
 import time
 from typing import Callable, TypeVar
 from config import EMBEDDING_MODEL, EMBEDDING_DIM
+from threading import Lock
 
 load_dotenv()
 
-client = genai.Client()
+_client: genai.Client | None = None
+_client_lock = Lock()
+
+
+def get_client() -> genai.Client:
+    global _client
+
+    with _client_lock:
+        if _client is None:
+            _client = genai.Client()
+
+        return _client
 
 # 两个接口分开限流，可通过环境变量按需微调
 EMBED_RPM = float(os.getenv("GEMINI_EMBED_RPM", "30"))
@@ -106,7 +118,7 @@ def embed_text(
     def _do_embed() -> list[float]:
         if acquire_rate_limit:
             embed_limiter.acquire(timeout=limiter_timeout)
-        resp = client.models.embed_content(
+        resp = get_client().models.embed_content(
             model=EMBEDDING_MODEL,
             contents=text,
             config={"output_dimensionality": output_dimensionality},
@@ -124,7 +136,7 @@ def generate_answer(
 ) -> str:
     def _do_chat() -> str:
         chat_limiter.acquire(timeout=limiter_timeout)
-        resp = client.models.generate_content(model=model, contents=prompt)
+        resp = get_client().models.generate_content(model=model, contents=prompt)
         return resp.text or ""
 
     return call_with_retry(_do_chat, max_retries=3, base_delay=0.8, label="chat")
