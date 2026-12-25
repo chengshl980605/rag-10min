@@ -6,7 +6,6 @@ from hybrid_search import rrf_hybrid_search
 from llm_client import generate_answer
 
 load_dotenv()
-client = genai.Client()
 
 REFUSAL_TEXT = "参考资料中未提及"
 
@@ -91,10 +90,7 @@ def ask_rag(
 {question}
 """
 
-    answer = generate_answer(
-        prompt,
-        temperature=0.2,
-    ).strip() or REFUSAL_TEXT
+    answer = generate_answer(prompt).strip() or REFUSAL_TEXT
     return answer, hits, gate
 
 
