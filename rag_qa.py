@@ -1,7 +1,5 @@
 import os
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 from hybrid_search import rrf_hybrid_search
 from llm_client import generate_answer
 
