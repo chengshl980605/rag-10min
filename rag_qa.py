@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from hybrid_search import rrf_hybrid_search
+from llm_client import generate_answer
 
 load_dotenv()
 client = genai.Client()
@@ -90,14 +91,10 @@ def ask_rag(
 {question}
 """
 
-    res = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=0.2,
-        ),
-    )
-    answer = (res.text or "").strip() or REFUSAL_TEXT
+    answer = generate_answer(
+        prompt,
+        temperature=0.2,
+    ).strip() or REFUSAL_TEXT
     return answer, hits, gate
 
 

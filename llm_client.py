@@ -132,11 +132,30 @@ def generate_answer(
     prompt: str,
     *,
     model: str = "models/gemini-3.5-flash-lite",
+    temperature: float | None = None,
     limiter_timeout: float = 30.0,
 ) -> str:
+
     def _do_chat() -> str:
         chat_limiter.acquire(timeout=limiter_timeout)
-        resp = get_client().models.generate_content(model=model, contents=prompt)
+
+        config = (
+            types.GenerateContentConfig(temperature=temperature)
+            if temperature is not None
+            else None
+        )
+
+        resp = get_client().models.generate_content(
+            model=model,
+            contents=prompt,
+            config=config,
+        )
+
         return resp.text or ""
 
-    return call_with_retry(_do_chat, max_retries=3, base_delay=0.8, label="chat")
+    return call_with_retry(
+        _do_chat,
+        max_retries=3,
+        base_delay=0.8,
+        label="chat",
+    )
