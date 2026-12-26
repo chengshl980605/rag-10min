@@ -127,6 +127,48 @@ def embed_text(
 
     return call_with_retry(_do_embed, max_retries=4, base_delay=1.0, label="embed")
 
+def embed_texts(
+    texts: list[str],
+    *,
+    output_dimensionality: int = EMBEDDING_DIM,
+    acquire_rate_limit: bool = True,
+    limiter_timeout: float = 30.0,
+) -> list[list[float]]:
+
+    if not texts:
+        return []
+
+    def _do_embed() -> list[list[float]]:
+        if acquire_rate_limit:
+            embed_limiter.acquire(timeout=limiter_timeout)
+
+        resp = get_client().models.embed_content(
+            model=EMBEDDING_MODEL,
+            contents=texts,
+            config={
+                "output_dimensionality": output_dimensionality
+            },
+        )
+
+        vectors = [
+            list(emb.values)
+            for emb in resp.embeddings
+        ]
+
+        if len(vectors) != len(texts):
+            raise ValueError(
+                "Embedding response count does not match input count"
+            )
+
+        return vectors
+
+    return call_with_retry(
+        _do_embed,
+        max_retries=4,
+        base_delay=1.0,
+        label="embed_batch",
+    )
+
 
 def generate_answer(
     prompt: str,
