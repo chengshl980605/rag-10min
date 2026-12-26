@@ -13,7 +13,7 @@ from typing import Any
 from dotenv import dotenv_values
 import psycopg
 
-# 约定单一扣费点：embed_limiter.acquire() 在 llm_client.embed_text() 内部完成，
+# 约定单一扣费点：embed_limiter.acquire() 在 llm_client.embed_texts() 内部完成，
 # worker 层不再重复扣令牌。
 from llm_client import embed_texts
 
