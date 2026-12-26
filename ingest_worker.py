@@ -13,9 +13,9 @@ from typing import Any
 from dotenv import dotenv_values
 import psycopg
 
-# 约定单一扣费点：embed_limiter.acquire() 在 llm_client.embed_text() 内部完成，
+# 约定单一扣费点：embed_limiter.acquire() 在 llm_client.embed_texts() 内部完成，
 # worker 层不再重复扣令牌。
-from llm_client import embed_text
+from llm_client import embed_texts
 
 
 def _get_database_url() -> str:
@@ -127,11 +127,14 @@ class AsyncIngestWorker:
                     self._queue.task_done()
 
     def _embed_batch(self, batch: list[ChunkItem]) -> list[tuple[int, int, str, list[float]]]:
-        rows: list[tuple[int, int, str, list[float]]] = []
-        for item in batch:
-            vec = embed_text(item.content)
-            rows.append((item.doc_id, item.chunk_index, item.content, vec))
-        return rows
+        vectors = embed_texts(
+            [item.content for item in batch]
+        )
+        
+        return [
+            (item.doc_id, item.chunk_index, item.content, vec)
+            for item, vec in zip(batch, vectors, strict=True)
+        ]
 
     def _dedup_rows(
         self, rows: list[tuple[int, int, str, list[float]]]
