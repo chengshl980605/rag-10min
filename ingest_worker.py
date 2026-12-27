@@ -240,23 +240,29 @@ class AsyncIngestWorker:
             for r in pending
         ]
         try:
-            missing_texts = [
-                row[2] for row in rows
+            missing_indices = [
+                i for i, row in enumerate(rows)
                 if row[3] is None
             ]
 
-            if missing_texts:
-                new_vectors = iter(embed_texts(missing_texts))
+            retry_batch_size = min(self.batch_size, 100)
 
-                rows = [
-                    (
-                        doc_id,
-                        chunk_index,
-                        content,
-                        vec if vec is not None else next(new_vectors),
+            for start in range(0, len(missing_indices), retry_batch_size):
+                indices = missing_indices[start:start + retry_batch_size]
+
+                batch = [
+                    ChunkItem(
+                        doc_id=rows[i][0],
+                        chunk_index=rows[i][1],
+                        content=rows[i][2],
                     )
-                    for doc_id, chunk_index, content, vec in rows
+                    for i in indices
                 ]
+
+                embedded_rows = self._embed_batch(batch)
+
+                for i, row in zip(indices, embedded_rows, strict=True):
+                    rows[i] = row
 
             self._write_neon(rows)
         except Exception as exc:
