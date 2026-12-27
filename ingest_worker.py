@@ -9,6 +9,7 @@ import queue
 import threading
 import time
 from typing import Any
+from collections.abc import Sequence
 
 from dotenv import dotenv_values
 import psycopg
@@ -162,7 +163,9 @@ class AsyncIngestWorker:
 
     def _record_failed_rows(
         self,
-        rows: list[tuple[int, int, str, list[float]]],
+        rows: Sequence[
+            tuple[int, int, str, list[float] | None]
+        ],
         err: Exception,
         *,
         increment_failed_count: bool = True,
@@ -196,13 +199,25 @@ class AsyncIngestWorker:
             rows = self._embed_batch(batch)
             self._write_neon(rows)
         except Exception as exc:
-            print(f"[ingest_worker] flush failed ({len(batch)} items): {exc}")
+            print(
+                f"[ingest_worker] flush failed ({len(batch)} items): {exc}"
+            )
+
             if rows:
-                self._record_failed_rows(rows, exc, increment_failed_count=True)
+                self._record_failed_rows(rows, exc)
             else:
-                # 还没拿到 embedding 就失败的项只记失败计数，不往向量 DLQ 塞空向量
-                with self._stats_lock:
-                    self.failed_count += len(batch)
+                failed_rows = [
+                    (
+                        item.doc_id,
+                        item.chunk_index,
+                        item.content,
+                        None,
+                    )
+                    for item in batch
+                ]
+
+                self._record_failed_rows(failed_rows, exc)
+
             return
 
         with self._stats_lock:
@@ -225,6 +240,24 @@ class AsyncIngestWorker:
             for r in pending
         ]
         try:
+            missing_texts = [
+                row[2] for row in rows
+                if row[3] is None
+            ]
+
+            if missing_texts:
+                new_vectors = iter(embed_texts(missing_texts))
+
+                rows = [
+                    (
+                        doc_id,
+                        chunk_index,
+                        content,
+                        vec if vec is not None else next(new_vectors),
+                    )
+                    for doc_id, chunk_index, content, vec in rows
+                ]
+
             self._write_neon(rows)
         except Exception as exc:
             print(f"[ingest_worker] retry failed ({len(rows)} rows): {exc}")
