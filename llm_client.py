@@ -8,6 +8,7 @@ import time
 from typing import Callable, TypeVar
 from config import EMBEDDING_MODEL, EMBEDDING_DIM
 from threading import Lock
+from config import EMBEDDING_MAX_BATCH_SIZE
 
 load_dotenv()
 
@@ -134,6 +135,11 @@ def embed_texts(
     acquire_rate_limit: bool = True,
     limiter_timeout: float = 30.0,
 ) -> list[list[float]]:
+    if len(texts) > EMBEDDING_MAX_BATCH_SIZE:
+        raise ValueError(
+            f"Embedding batch cannot exceed "
+            f"{EMBEDDING_MAX_BATCH_SIZE} texts"
+        )
 
     if not texts:
         return []

@@ -6,6 +6,13 @@ import llm_client
 
 class BatchEmbeddingTests(unittest.TestCase):
 
+    def test_oversized_batch_is_rejected(self):
+        with patch("llm_client.get_client") as mock_client:
+            with self.assertRaises(ValueError):
+                llm_client.embed_texts(["hello"] * 101)
+
+            mock_client.assert_not_called()
+
     def test_embed_texts_batch(self):
         fake_client = Mock()
 
