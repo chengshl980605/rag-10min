@@ -17,6 +17,7 @@ import psycopg
 # 约定单一扣费点：embed_limiter.acquire() 在 llm_client.embed_texts() 内部完成，
 # worker 层不再重复扣令牌。
 from llm_client import embed_texts
+from config import EMBEDDING_MAX_BATCH_SIZE
 
 
 def _get_database_url() -> str:
@@ -47,6 +48,13 @@ class AsyncIngestWorker:
         max_failed_rows: int = 1000,
         database_url: str | None = None,
     ) -> None:
+        if not isinstance(batch_size, int) or not (
+            1 <= batch_size <= EMBEDDING_MAX_BATCH_SIZE
+        ):
+            raise ValueError(
+                f"batch_size must be an integer between "
+                f"1 and {EMBEDDING_MAX_BATCH_SIZE}"
+            )
         self.batch_size = batch_size
         self.flush_interval = flush_interval
         self.max_failed_rows = max_failed_rows
@@ -245,7 +253,7 @@ class AsyncIngestWorker:
                 if row[3] is None
             ]
 
-            retry_batch_size = min(self.batch_size, 100)
+            retry_batch_size = self.batch_size
 
             for start in range(0, len(missing_indices), retry_batch_size):
                 indices = missing_indices[start:start + retry_batch_size]

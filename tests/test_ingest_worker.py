@@ -6,6 +6,15 @@ from ingest_worker import AsyncIngestWorker, ChunkItem
 
 class IngestWorkerTests(unittest.TestCase):
 
+    def test_invalid_batch_size(self):
+        for size in [-1, 0, 101]:
+            with self.subTest(batch_size=size):
+                with self.assertRaises(ValueError):
+                    AsyncIngestWorker(
+                        batch_size=size,
+                        database_url="postgresql://test",
+                    )
+
     def test_embedding_failure_can_be_retried(self):
         worker = AsyncIngestWorker(
             database_url="postgresql://test"
