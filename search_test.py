@@ -23,14 +23,13 @@ def vector_search(query: str, top_k: int = 3):
     """用 pgvector 余弦距离 (<=>) 找语义最接近的切片；距离越小越相似。"""
     q_vec = embed_query(query)
     sql = """
-        SELECT
-            id,
-            document_id,
-            chunk_index,
-            embedding <=> %s::vector AS cosine_distance,
-            content
-        FROM chunks
-        ORDER BY embedding <=> %s::vector
+        SELECT c.id, c.document_id, c.chunk_index,
+            c.embedding <=> %s::vector AS cosine_distance,
+            c.content
+        FROM chunks c
+        JOIN documents d ON c.document_id = d.id
+        WHERE d.status = 'ready'
+        ORDER BY c.embedding <=> %s::vector
         LIMIT %s;
     """
     with psycopg.connect(db_url) as conn:
@@ -42,14 +41,15 @@ def vector_search(query: str, top_k: int = 3):
 def fts_search(query: str, top_k: int = 3):
     """用 PostgreSQL 全文检索 (@@) 做关键词匹配，并用 ts_rank_cd 打分。"""
     sql = """
-        SELECT
-            id,
-            document_id,
-            chunk_index,
-            ts_rank_cd(fts, plainto_tsquery('simple', %s)) AS rank,
-            content
-        FROM chunks
-        WHERE fts @@ plainto_tsquery('simple', %s)
+        SELECT c.id, c.document_id, c.chunk_index,
+            ts_rank_cd(
+                c.fts, plainto_tsquery('simple', %s)
+            ) AS rank,
+            c.content
+        FROM chunks c
+        JOIN documents d ON c.document_id = d.id
+        WHERE d.status = 'ready'
+        AND c.fts @@ plainto_tsquery('simple', %s)
         ORDER BY rank DESC
         LIMIT %s;
     """
