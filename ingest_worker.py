@@ -16,7 +16,7 @@ import psycopg
 
 # 约定单一扣费点：embed_limiter.acquire() 在 llm_client.embed_texts() 内部完成，
 # worker 层不再重复扣令牌。
-from llm_client import embed_texts
+from llm_client import embed_texts, is_transient_error
 from config import EMBEDDING_MAX_BATCH_SIZE
 
 
@@ -30,6 +30,26 @@ def _get_database_url() -> str:
     if not db_url:
         raise RuntimeError(f"DATABASE_URL not found in env or {env_path}")
     return db_url
+
+def _is_retryable_failure(exc: Exception) -> bool:
+    if isinstance(exc, ValueError):
+        return False
+
+    if isinstance(exc, psycopg.Error):
+        if exc.sqlstate is not None:
+            return exc.sqlstate in {
+                "40001",  # Serialization failure
+                "40P01",  # Deadlock detected
+                "08006",  # Connection failure
+                "57P01",  # Admin shutdown
+            }
+
+        return (
+            isinstance(exc, psycopg.OperationalError)
+            and is_transient_error(exc)
+        )
+
+    return is_transient_error(exc)
 
 
 @dataclass
@@ -180,6 +200,7 @@ class AsyncIngestWorker:
     ) -> None:
         now = time.time()
         err_str = f"{type(err).__name__}: {err}"
+        retryable = _is_retryable_failure(err)
         with self._dlq_lock:
             for doc_id, chunk_index, content, vec in rows:
                 if len(self._failed_rows) == self._failed_rows.maxlen:
@@ -192,6 +213,7 @@ class AsyncIngestWorker:
                         "embedding": vec,
                         "error": err_str,
                         "failed_at": now,
+                        "retryable": retryable,
                     }
                 )
         if increment_failed_count:
@@ -277,7 +299,7 @@ class AsyncIngestWorker:
             print(f"[ingest_worker] retry failed ({len(rows)} rows): {exc}")
             self._record_failed_rows(
                 rows,
-                RuntimeError(f"retry_failed: {exc}"),
+                exc,
                 increment_failed_count=False,
             )
             return 0

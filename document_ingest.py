@@ -73,6 +73,16 @@ def ingest_document(
                 )
         finally:
             worker.stop()
+        
+        if worker.failed_count > 0:
+            failed_rows = worker.get_failed_rows()
+
+            if (
+                failed_rows
+                and len(failed_rows) == worker.failed_count
+                and all(row["retryable"] for row in failed_rows)
+            ):
+                worker.retry_failed_rows()
 
         if (
             worker.failed_count > 0

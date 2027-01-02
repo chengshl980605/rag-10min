@@ -54,7 +54,7 @@ TRANSIENT_KEYWORDS = (
 )
 
 
-def _is_transient_error(exc: Exception) -> bool:
+def is_transient_error(exc: Exception) -> bool:
     for attr in ("status_code", "code"):
         val = getattr(exc, attr, None)
         if val in TRANSIENT_STATUS_CODES:
@@ -90,7 +90,7 @@ def call_with_retry(
         try:
             return fn()
         except Exception as exc:
-            if attempt >= max_retries or not _is_transient_error(exc):
+            if attempt >= max_retries or not is_transient_error(exc):
                 raise
 
             sleep_s = _compute_backoff_delay(

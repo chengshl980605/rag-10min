@@ -10,6 +10,36 @@ class DocumentIngestTests(unittest.TestCase):
     @patch("document_ingest._update_document_status")
     @patch("document_ingest._create_document")
     @patch("document_ingest.AsyncIngestWorker")
+    def test_retry_recovers_ingestion(
+        self, mock_worker_cls, mock_create, mock_update
+    ):
+        worker = mock_worker_cls.return_value
+        worker.database_url = "fake-db"
+        worker.processed_count = 0
+        worker.failed_count = 1
+        worker.get_failed_rows.return_value = [
+            {"retryable": True}
+        ]
+        mock_create.return_value = 42
+
+        def recover():
+            worker.processed_count = 1
+            worker.failed_count = 0
+            return 1
+
+        worker.retry_failed_rows.side_effect = recover
+
+        doc_id = ingest_document("Test", "test.txt", "abc")
+
+        self.assertEqual(doc_id, 42)
+        worker.retry_failed_rows.assert_called_once()
+        mock_update.assert_called_once_with(
+            "fake-db", 42, "ready"
+        )
+
+    @patch("document_ingest._update_document_status")
+    @patch("document_ingest._create_document")
+    @patch("document_ingest.AsyncIngestWorker")
     def test_successful_ingestion(
         self, mock_worker_cls, mock_create, mock_update
     ):
@@ -58,6 +88,9 @@ class DocumentIngestTests(unittest.TestCase):
         worker.processed_count = 0
         worker.failed_count = 1
         mock_create.return_value = 42
+        worker.get_failed_rows.return_value = [
+            {"retryable": False}
+        ]
 
         with self.assertRaises(RuntimeError):
             ingest_document("Test", "test.txt", "abc")
@@ -67,6 +100,8 @@ class DocumentIngestTests(unittest.TestCase):
         mock_update.assert_called_once_with(
             "fake-db", 42, "failed"
         )
+
+        worker.retry_failed_rows.assert_not_called()
 
     @patch("document_ingest.AsyncIngestWorker")
     def test_empty_document(self, mock_worker_cls):
